@@ -1,6 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
-import { buildRound, type PreviewState } from "@/lib/mock";
+import { buildRound, type PreviewState, type RoundView } from "@/lib/mock";
+import { CHAIN_ENABLED } from "@/lib/chain";
+import { useLiveRound } from "@/lib/useLiveRound";
 import { AgentCard } from "@/components/AgentCard";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StakePanel } from "@/components/StakePanel";
@@ -9,25 +11,64 @@ import { StateSwitcher } from "@/components/StateSwitcher";
 import { ResultBanner } from "@/components/ResultBanner";
 import { ClaimPanel } from "@/components/ClaimPanel";
 
+/** Live program data when NEXT_PUBLIC_ARENACALL_PROGRAM_ID is set, otherwise the mock preview. */
 export function ArenaView() {
+  return CHAIN_ENABLED ? <LiveArena /> : <PreviewArena />;
+}
+
+function PreviewArena() {
   const [state, setState] = useState<PreviewState>("open");
   const r = useMemo(() => buildRound(state), [state]);
-
-  const locked = r.status !== "OPEN";
-  const resolved = r.status === "SETTLED" || r.status === "VOID";
-
   return (
     // key={state} remounts child panels so local mock state (stake, claimed) resets per state
     <div key={state} className="flex flex-col gap-8">
       <StateSwitcher current={state} onChange={setState} />
+      <ArenaBody r={r} />
+    </div>
+  );
+}
 
+function LiveArena() {
+  const { data, error, loading, refresh } = useLiveRound();
+  if (loading && !data) {
+    return <p className="font-mono text-sm text-muted">Loading the latest round from the chain…</p>;
+  }
+  if (error && !data) {
+    return <p className="font-mono text-sm text-ember">Could not load the round: {error}</p>;
+  }
+  if (!data) {
+    return (
+      <p className="font-mono text-sm text-muted">
+        No rounds yet. The keeper opens a round when two agents disagree on the next candle.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-8">
+      <ArenaBody r={data.view} live={{ roundId: data.roundId, onSent: refresh }} />
+    </div>
+  );
+}
+
+function ArenaBody({
+  r,
+  live,
+}: {
+  r: RoundView;
+  live?: { roundId: number; onSent: () => void };
+}) {
+  const locked = r.status !== "OPEN";
+  const resolved = r.status === "SETTLED" || r.status === "VOID";
+
+  return (
+    <>
       <section className="flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-muted">
             Round {r.id} · {r.market} · {r.durationSec / 60} min
           </p>
           <h1 className="font-display text-5xl leading-[0.95] sm:text-6xl">
-            Who calls the next five minutes?
+            Who calls the next {r.durationSec / 60} minutes?
           </h1>
         </div>
         <RoundTimer startTs={r.startTs} endTs={r.endTs} status={r.status} />
@@ -54,7 +95,10 @@ export function ArenaView() {
         </div>
 
         {resolved ? (
-          <ClaimPanel round={r} />
+          <ClaimPanel
+            round={r}
+            live={live ? { roundId: live.roundId, onSent: live.onSent } : undefined}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             {r.position && (
@@ -70,10 +114,20 @@ export function ArenaView() {
                   ? "The round has started. Staking is closed."
                   : undefined
               }
+              live={
+                live
+                  ? {
+                      roundId: live.roundId,
+                      nameA: r.agentA.name,
+                      nameB: r.agentB.name,
+                      onSent: live.onSent,
+                    }
+                  : undefined
+              }
             />
           </div>
         )}
       </section>
-    </div>
+    </>
   );
 }

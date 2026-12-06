@@ -31,7 +31,7 @@ export interface PositionView {
 
 export interface RoundView {
   id: number;
-  market: "BTC/USD";
+  market: string; // e.g. "BTC/USD"
   durationSec: number;
   startTs: number;
   endTs: number;
@@ -75,7 +75,7 @@ export function buildRound(state: PreviewState): RoundView {
   const now = Math.floor(Date.now() / 1000);
   const base = {
     id: 12,
-    market: "BTC/USD" as const,
+    market: "BTC/USD",
     durationSec: 300,
     poolA: 184_500_000,
     poolB: 121_000_000,
