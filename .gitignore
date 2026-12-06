@@ -1,0 +1,7 @@
+node_modules/
+.next/
+target/
+*.log
+calls.log.jsonl
+.env*
+next-env.d.ts
