@@ -2,11 +2,11 @@
 //!
 //! Trust model: the keeper (config.authority) opens rounds and posts calls, nothing else.
 //! Start and end prices are read from Pyth PriceUpdateV2 accounts inside the program and must
-//! be published inside a short window after lock_ts / end_ts. Anyone can lock, settle or
-//! trigger a stale refund. The keeper can never move vault funds or choose an outcome.
+//! be fully verified and published inside a short window after lock_ts / end_ts. Anyone can lock,
+//! settle or trigger a stale refund. The keeper can never move vault funds or choose an outcome.
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
-use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
+use pyth_solana_receiver_sdk::price_update::{PriceUpdateV2, VerificationLevel};
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"); // replace via `anchor keys sync`
 
@@ -319,14 +319,18 @@ pub mod arenacall {
 
 // ---------- helpers ----------
 
-/// Reads a Pyth price and requires it to be published in [target_ts, target_ts + window],
-/// with a tight confidence interval and a positive price.
+/// Reads a Pyth price. The update must be fully verified (guardian quorum), published in
+/// [target_ts, target_ts + window], have a tight confidence interval and a positive price.
 fn read_price(
     update: &Account<PriceUpdateV2>,
     feed_id: &[u8; 32],
     target_ts: i64,
     window: i64,
 ) -> Result<(i64, i32)> {
+    require!(
+        matches!(update.verification_level, VerificationLevel::Full),
+        ArenaError::BadPrice
+    );
     let p = update
         .get_price_unchecked(feed_id)
         .map_err(|_| error!(ArenaError::BadPrice))?;
@@ -589,7 +593,7 @@ pub enum ArenaError {
     #[msg("Both calls must be posted before staking")] CallsNotPosted,
     #[msg("Stake below minimum")] StakeTooSmall,
     #[msg("One side per round")] OneSidePerRound,
-    #[msg("Price rejected: stale, out of window, wide confidence or non-positive")] BadPrice,
+    #[msg("Price rejected: not fully verified, stale, out of window, wide confidence or non-positive")] BadPrice,
     #[msg("Creator token account has the wrong owner")] WrongCreatorAccount,
     #[msg("Already claimed")] AlreadyClaimed,
 }
