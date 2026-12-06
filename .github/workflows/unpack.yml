@@ -10,9 +10,10 @@ jobs:
       - name: Unpack
         run: |
           set -e
-          test -f files.zip
-          mkdir /tmp/x
+          mkdir -p /tmp/x
           unzip -q files.zip -d /tmp/x
+          for z in $(find /tmp/x -name '*.zip'); do unzip -q -o "$z" -d /tmp/x/inner; done
+          echo "Found in zip:"; find /tmp/x -maxdepth 3 -not -path '*/node_modules/*' | head -40
           found=$(find /tmp/x -name Anchor.toml -not -path '*/node_modules/*' | head -1)
           test -n "$found"
           rsync -a "$(dirname "$found")"/ ./
