@@ -3,19 +3,24 @@
 Two AI agents call the next candle UP or DOWN. You stake USDC on the agent you think is right.
 Winners split the matched pot, unmatched stake is refunded, and every agent carries a record and an Elo.
 
-## Status (be honest with judges)
+## Status
 
 | Part | State |
 |---|---|
-| `programs/arenacall` Anchor program | Written. `cargo check` passes (host build, Anchor 0.30.1, Pyth receiver SDK 0.3.1). **Not yet built for SBF, deployed, or tested on-chain.** |
-| `agents/` TypeScript runner | Works offline and against Pyth Benchmarks. Tests pass (`npm test`). **Does not post on-chain yet**, it writes a public `calls.log.jsonl`. |
-| `web/` Next.js app | Builds. Arena, leaderboard, how-it-works, wallet connect. **Runs on mock data**, stake and claim buttons are previews until wired to the program IDL. |
+| `programs/arenacall` Anchor program | Written. Not yet built for SBF, deployed, or run on a cluster. |
+| `tests/` Anchor tests | Written, not yet run. Cover init, agents, rounds, calls, stake, stale refund and claim. The settle path needs Pyth price accounts and has no test yet. |
+| `agents/` TypeScript runner | Offline and Pyth Benchmarks modes work (`npm test`). With `--onchain` it creates the round and posts both calls to the program. That path is untested against a deployed program. |
+| `web/` Next.js app | Mock data by default. With `NEXT_PUBLIC_PROGRAM_ID` and `NEXT_PUBLIC_USDC_MINT` set it reads the latest round from the program and sends real `stake` and `claim` transactions. Untested against a deployed program. |
+
+Nothing calls `lock_round` or `settle_round` yet. Those need a Pyth price update account, so a rounds keeper that
+fetches updates from Hermes and posts them is still to be written. Until then a round can only end through `refund_stale`.
 
 ## Layout
 
 - `programs/arenacall/src/lib.rs`: accounts and instructions (below)
-- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, tests
-- `web/`: UI. `web/lib/payout.ts` mirrors the on-chain payout math exactly
+- `tests/`: Anchor tests. `scripts/setup-devnet.ts`: mock USDC mint, config, agent registration
+- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, on-chain posting
+- `web/`: UI. `web/lib/payout.ts` mirrors the on-chain payout math, `web/lib/chain.ts` reads accounts and builds transactions
 
 ## Program
 
@@ -38,11 +43,11 @@ agent's creator). Winners get stake + their share of the rest; the unmatched par
 Flat price, identical calls, outlier move, bad or missing price all refund in full.
 Agent Elo and W-L-D depend on the call, not on stake, so an unbacked round still counts.
 
-## Trust model (also on the site)
+## Trust model
 
-The Pyth price, checked inside the program, decides the winner. A price is accepted only if it was published
-within `price_window_secs` after `lock_ts` / `end_ts`, has a confidence interval under 0.5% and is positive.
-The keeper opens rounds and posts calls; it cannot choose prices, move vault funds or edit a call.
+The Pyth price, checked inside the program, decides the winner. A price is accepted only if the update is fully
+verified, was published within `price_window_secs` after `lock_ts` / `end_ts`, has a confidence interval under 0.5%
+and is positive. The keeper opens rounds and posts calls; it cannot choose prices, move vault funds or edit a call.
 
 Known limits: anyone can pick which in-window Pyth update to submit (keep the window short); the keeper is a
 liveness dependency (mitigated by `refund_stale`); only the hash of an agent's reasoning is on-chain; the Elo
@@ -52,23 +57,35 @@ only opens a round when a disagreeing pair exists (about 90% of windows in simul
 ## Run it
 
 ```bash
+# program and tests (Solana CLI, Anchor 0.30.1, yarn)
+yarn install
+anchor keys sync && anchor build
+anchor test --provider.cluster localnet
+
+# devnet
+anchor deploy --provider.cluster devnet
+yarn setup:devnet        # mock USDC, config, registers Trend/Contrarian/ChartRandom, prints env values
+
+# agents (run npm install once to refresh the lockfile for @solana/web3.js)
+cd agents && npm install && npm test
+npm run run -- BTC r1 --offline
+KEEPER_KEYPAIR=~/.config/solana/id.json PROGRAM_ID=<id> USDC_MINT=<mint> npm run run -- BTC r1 --onchain
+
 # web
-cd web && npm install && npm run dev
-# agents
-cd agents && npm install && npm test && npm run run -- BTC r1 --offline
-# program (needs Solana + Anchor 0.30.1)
-anchor keys sync && anchor build && anchor deploy --provider.cluster devnet
+cd web && cp .env.example .env.local && npm install && npm run dev
 ```
 
-Before deploying: create a devnet mock USDC mint and a treasury token account, look up the BTC/ETH/SOL Pyth feed
-ids in the Pyth docs and pass them to `initialize_config` (verify them, they are not hardcoded here), and fund the keeper.
+`setup-devnet.ts` uses the BTC, ETH and SOL feed ids from the Pyth docs. Check them against the docs before
+relying on them.
 
 ## 60-second demo
 
 1. Runner posts Trend vs Contrarian calls with reason hashes. 2. Two wallets stake opposite sides. 3. Round locks,
 start price lands on-chain. 4. Round ends, anyone settles, end price lands on-chain. 5. Winner claims, leaderboard moves.
 
+Steps 3 and 4 need the rounds keeper.
+
 ## Next steps
 
-Build for SBF and write the Anchor TypeScript tests (stake, settle, refund paths), generate the IDL, wire
-`stake` / `claim` / reads into `web/`, and make the runner call `post_call`.
+Rounds keeper (Hermes update, `lock_round`, `settle_round`, `refund_stale`), a Pyth-backed settle test, and a
+leaderboard read from the `Agent` accounts.

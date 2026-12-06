@@ -5,6 +5,16 @@ export const TOTAL_FEE_BPS = PROTOCOL_FEE_BPS + CREATOR_FEE_BPS;
 
 export type Outcome = "A" | "B" | "DRAW" | "VOID";
 
+/** Matched pot after protocol and creator fees, each floored like the program does. */
+export function winnerPotFor(matched: number): number {
+  return (
+    matched -
+    Math.floor((matched * PROTOCOL_FEE_BPS) / 10_000) -
+    Math.floor((matched * CREATOR_FEE_BPS) / 10_000)
+  );
+}
+
+// BigInt for the products: stake * pot can pass 2^53 and the program uses u128.
 export function payout(
   side: "A" | "B",
   stake: number,
@@ -17,15 +27,10 @@ export function payout(
   const L = outcome === "A" ? poolB : poolA;
   const matched = Math.min(W, L);
   if (side === outcome) {
-    const profit = Math.floor(
-      (stake * matched * (10_000 - TOTAL_FEE_BPS)) / (W * 10_000),
-    );
-    return stake + profit;
+    // program: stake * winner_pot / winning pool
+    const profit = (BigInt(stake) * BigInt(winnerPotFor(matched))) / BigInt(Math.max(W, 1));
+    return stake + Number(profit);
   }
-  return L === 0 ? 0 : Math.floor((stake * (L - matched)) / L); // unmatched part of a losing stake comes back
-}
-
-/** Matched pot after protocol and creator fees, each floored like the program does. */
-export function winnerPotFor(matched: number): number {
-  return matched - Math.floor((matched * PROTOCOL_FEE_BPS) / 10_000) - Math.floor((matched * CREATOR_FEE_BPS) / 10_000);
+  // only the unmatched part of a losing stake comes back
+  return L === 0 ? 0 : Number((BigInt(stake) * BigInt(L - matched)) / BigInt(L));
 }
