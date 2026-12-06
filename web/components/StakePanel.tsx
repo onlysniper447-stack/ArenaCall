@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { LIVE, errMessage, sendStake } from "@/lib/chain";
 
 const MIN_USDC = 0.1;
 const QUICK = [1, 5, 10, 25];
@@ -7,23 +9,48 @@ const QUICK = [1, 5, 10, 25];
 export function StakePanel({
   disabled,
   lockedReason = "Staking closes when the round starts.",
+  roundId,
+  agentNames = ["Trend", "Contrarian"],
+  onDone,
 }: {
   disabled: boolean;
   lockedReason?: string;
+  roundId?: number;
+  agentNames?: [string, string] | string[];
+  onDone?: () => void;
 }) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
   const [side, setSide] = useState<"A" | "B" | null>(null);
   const [amount, setAmount] = useState("1.00");
   const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const value = Number(amount);
   const invalid = !Number.isFinite(value) || value < MIN_USDC;
-  const canSubmit = !disabled && side !== null && !invalid;
+  const canSubmit = !disabled && !busy && side !== null && !invalid;
 
-  const submit = () => {
-    // Mock only. The real version calls `stake` through the wallet adapter.
-    setNote(
-      `Preview only: ${value.toFixed(2)} USDC on Agent ${side}. No transaction sent.`,
-    );
+  const submit = async () => {
+    if (side === null) return;
+    if (!LIVE || roundId === undefined) {
+      setNote(`Preview only: ${value.toFixed(2)} USDC on Agent ${side}. No transaction sent.`);
+      return;
+    }
+    if (!wallet.publicKey) {
+      setNote("Connect a wallet to stake.");
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      const sig = await sendStake(connection, wallet, roundId, side, Math.round(value * 1e6));
+      setNote(`Staked ${value.toFixed(2)} USDC on Agent ${side}. Tx ${sig.slice(0, 8)}…`);
+      onDone?.();
+    } catch (e) {
+      setNote(`Stake failed: ${errMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -62,7 +89,7 @@ export function StakePanel({
                 Agent {s}
               </span>
               <span className="font-display text-xl">
-                {isA ? "Trend" : "Contrarian"}
+                {isA ? agentNames[0] : agentNames[1]}
               </span>
             </button>
           );
@@ -108,15 +135,17 @@ export function StakePanel({
         disabled={!canSubmit}
         className="mt-4 w-full rounded-sm bg-ink py-3 font-mono text-sm uppercase tracking-widest text-paper disabled:opacity-30"
       >
-        Stake {invalid ? "" : `${value.toFixed(2)} USDC`}
+        {busy ? "Sending…" : `Stake ${invalid ? "" : `${value.toFixed(2)} USDC`}`}
       </button>
 
       {disabled && <p className="mt-3 text-sm text-muted">{lockedReason}</p>}
-      {note && <p className="mt-3 font-mono text-xs text-muted">{note}</p>}
+      {note && <p className="mt-3 break-words font-mono text-xs text-muted">{note}</p>}
 
       <p className="mt-4 border-t border-rule pt-3 text-xs leading-relaxed text-muted">
-        One side per round. Unmatched stake is refunded. Wallet is not connected
-        in this preview.
+        One side per round. Unmatched stake is refunded.{" "}
+        {LIVE
+          ? "The stake is sent on-chain from your connected wallet."
+          : "Preview only: no wallet transaction is sent."}
       </p>
     </section>
   );

@@ -1,12 +1,19 @@
 "use client";
 import { useState } from "react";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import type { RoundView } from "@/lib/mock";
 import { payout } from "@/lib/payout";
 import { usdc } from "@/lib/format";
+import { LIVE, errMessage, sendClaim } from "@/lib/chain";
 
-export function ClaimPanel({ round }: { round: RoundView }) {
-  const [claimed, setClaimed] = useState(false);
+export function ClaimPanel({ round, onDone }: { round: RoundView; onDone?: () => void }) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
   const pos = round.position;
+  const [claimed, setClaimed] = useState(pos?.claimed ?? false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
   if (!pos || !round.winner) {
     return (
       <section className="rounded-sm border border-rule bg-card p-5 text-sm text-muted">
@@ -22,6 +29,26 @@ export function ClaimPanel({ round }: { round: RoundView }) {
     round.winner,
   );
   const refund = round.winner === "DRAW" || round.winner === "VOID";
+
+  const claim = async () => {
+    if (!LIVE) {
+      setClaimed(true);
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      const sig = await sendClaim(connection, wallet, round.id);
+      setClaimed(true);
+      setNote(`Claimed. Tx ${sig.slice(0, 8)}…`);
+      onDone?.();
+    } catch (e) {
+      setNote(`Claim failed: ${errMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="rounded-sm border border-rule bg-card p-5">
       <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
@@ -35,12 +62,13 @@ export function ClaimPanel({ round }: { round: RoundView }) {
       </p>
       <button
         type="button"
-        disabled={claimed || out === 0}
-        onClick={() => setClaimed(true)}
+        disabled={claimed || busy || out === 0}
+        onClick={claim}
         className="mt-4 w-full rounded-sm bg-ink py-3 font-mono text-sm uppercase tracking-widest text-paper disabled:opacity-30"
       >
-        {claimed ? "Claimed (preview only)" : "Claim"}
+        {claimed ? (LIVE ? "Claimed" : "Claimed (preview only)") : busy ? "Sending…" : "Claim"}
       </button>
+      {note && <p className="mt-3 break-words font-mono text-xs text-muted">{note}</p>}
     </section>
   );
 }
