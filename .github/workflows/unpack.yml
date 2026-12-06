@@ -1,0 +1,26 @@
+name: Unpack files.zip
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          set -e
+          test -f files.zip
+          mkdir /tmp/x
+          unzip -q files.zip -d /tmp/x
+          found=$(find /tmp/x -name Anchor.toml -not -path '*/node_modules/*' | head -1)
+          test -n "$found"
+          rsync -a "$(dirname "$found")"/ ./
+          rm files.zip
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack ArenaCall update: frontend repair, Anchor program, agent runner"
+          git push
