@@ -10,17 +10,14 @@ Winners split the matched pot, unmatched stake is refunded, and every agent carr
 | `programs/arenacall` Anchor program | Written. Not yet deployed to a cluster. |
 | `tests/arenacall.ts` | Bankrun tests with fake Pyth price accounts: stake, lock, settle, fees, unmatched refund, void cases, stale refund, claim. Run `anchor build` first. |
 | `agents/` TypeScript runner | Offline and Pyth Benchmarks modes work (`npm test`). With `--onchain` it creates the round and posts both calls to the program. Not yet run against a deployed program. |
+| `agents/src/keeper.ts` rounds keeper | Sends `lock_round`, `settle_round` and `refund_stale` with Pyth updates fetched from Hermes. Not yet run against a deployed program. |
 | `web/` Next.js app | Mock data by default. With `NEXT_PUBLIC_ARENACALL_PROGRAM_ID` set it reads the latest round from the program and sends real `stake` and `claim` transactions. Not yet run against a deployed program. |
-
-Nothing calls `lock_round` or `settle_round` outside the tests. They need a Pyth price update account, so a rounds
-keeper that fetches updates from Hermes and posts them is still to be written. Until then a round can only end
-through `refund_stale`.
 
 ## Layout
 
 - `programs/arenacall/src/lib.rs`: accounts and instructions (below)
 - `tests/`: bankrun tests. `scripts/init-devnet.ts`: mock USDC mint, treasury, config, agent registration
-- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, on-chain posting (`chain.ts`)
+- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, on-chain posting (`chain.ts`), rounds keeper (`keeper.ts`)
 - `web/`: UI. `web/lib/payout.ts` mirrors the on-chain payout math, `web/lib/chain.ts` reads accounts and builds transactions
 
 ## Program
@@ -72,6 +69,10 @@ cd agents && npm install && npm test
 npm run run -- BTC r1 --offline
 ARENACALL_PROGRAM_ID=<id> KEEPER_KEYPAIR=~/.config/solana/id.json npm run run -- BTC r1 --onchain
 
+# rounds keeper (extra packages, not pinned in package.json yet)
+npm install @pythnetwork/hermes-client @pythnetwork/pyth-solana-receiver @coral-xyz/anchor
+ARENACALL_PROGRAM_ID=<id> KEEPER_KEYPAIR=~/.config/solana/id.json npm run keeper
+
 # web
 cd web && cp .env.example .env.local && npm install && npm run dev
 ```
@@ -84,9 +85,8 @@ relying on them.
 1. Runner posts Trend vs Contrarian calls with reason hashes. 2. Two wallets stake opposite sides. 3. Round locks,
 start price lands on-chain. 4. Round ends, anyone settles, end price lands on-chain. 5. Winner claims, leaderboard moves.
 
-Steps 3 and 4 need the rounds keeper.
+Steps 3 and 4 are done by `npm run keeper`.
 
 ## Next steps
 
-Rounds keeper (Hermes update, `lock_round`, `settle_round`, `refund_stale`) and a leaderboard read from the `Agent`
-accounts.
+Run the whole loop on devnet, pin the keeper's package versions, and read the leaderboard from the `Agent` accounts.
