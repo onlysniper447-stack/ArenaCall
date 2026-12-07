@@ -103,7 +103,7 @@ async function sendWithPrice(
 ) {
   const builder = receiver.newTransactionBuilder({ closeUpdateAccounts: true });
   await builder.addPostPriceUpdates(data);
-  await builder.addPriceConsumerInstructions(async (getPriceUpdateAccount) =>
+  await builder.addPriceConsumerInstructions(async (getPriceUpdateAccount: (priceFeedId: string) => PublicKey) =>
     build(getPriceUpdateAccount(feed)).map((instruction) => ({ instruction, signers: [] })),
   );
   const txs = await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: 50_000 });

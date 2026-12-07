@@ -1,4 +1,1 @@
-{ "name": "arenacall-agents", "private": true, "type": "module",
-  "scripts": { "run": "tsx src/run.ts", "test": "tsx src/test.ts", "keeper": "tsx src/keeper.ts" },
-  "dependencies": { "@solana/web3.js": "^1.95.3" },
-  "devDependencies": { "tsx": "^4.19.0", "typescript": "^5", "@types/node": "^20" } }
+{"name":"arenacall-agents","private":true,"type":"module","scripts":{"run":"tsx src/run.ts","test":"tsx src/test.ts","keeper":"tsx src/keeper.ts"},"dependencies":{"@coral-xyz/anchor":"0.29.0","@pythnetwork/hermes-client":"3.1.0","@pythnetwork/pyth-solana-receiver":"0.17.0","@solana/web3.js":"^1.95.3"},"devDependencies":{"@types/node":"^20","tsx":"^4.19.0","typescript":"^5"}}
