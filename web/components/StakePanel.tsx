@@ -1,26 +1,30 @@
 "use client";
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { LIVE, errMessage, sendStake } from "@/lib/chain";
+import { explainError, sendStake } from "@/lib/chain";
 
 const MIN_USDC = 0.1;
 const QUICK = [1, 5, 10, 25];
 
+export interface StakeLive {
+  roundId: number;
+  nameA: string;
+  nameB: string;
+  onSent: () => void;
+}
+
 export function StakePanel({
   disabled,
   lockedReason = "Staking closes when the round starts.",
-  roundId,
-  agentNames = ["Trend", "Contrarian"],
-  onDone,
+  live,
 }: {
   disabled: boolean;
   lockedReason?: string;
-  roundId?: number;
-  agentNames?: [string, string] | string[];
-  onDone?: () => void;
+  /** Present when the app is reading the deployed program. Absent means mock preview. */
+  live?: StakeLive;
 }) {
   const { connection } = useConnection();
-  const wallet = useWallet();
+  const { publicKey, sendTransaction } = useWallet();
   const [side, setSide] = useState<"A" | "B" | null>(null);
   const [amount, setAmount] = useState("1.00");
   const [note, setNote] = useState<string | null>(null);
@@ -32,22 +36,30 @@ export function StakePanel({
 
   const submit = async () => {
     if (side === null) return;
-    if (!LIVE || roundId === undefined) {
-      setNote(`Preview only: ${value.toFixed(2)} USDC on Agent ${side}. No transaction sent.`);
+    if (!live) {
+      setNote(
+        `Preview only: ${value.toFixed(2)} USDC on Agent ${side}. No transaction sent.`,
+      );
       return;
     }
-    if (!wallet.publicKey) {
-      setNote("Connect a wallet to stake.");
+    if (!publicKey) {
+      setNote("Connect a wallet first.");
       return;
     }
     setBusy(true);
-    setNote(null);
+    setNote("Waiting for your wallet…");
     try {
-      const sig = await sendStake(connection, wallet, roundId, side, Math.round(value * 1e6));
+      const sig = await sendStake(
+        connection,
+        { publicKey, sendTransaction },
+        live.roundId,
+        side,
+        Math.round(value * 1e6),
+      );
       setNote(`Staked ${value.toFixed(2)} USDC on Agent ${side}. Tx ${sig.slice(0, 8)}…`);
-      onDone?.();
+      live.onSent();
     } catch (e) {
-      setNote(`Stake failed: ${errMessage(e)}`);
+      setNote(explainError(e));
     } finally {
       setBusy(false);
     }
@@ -89,7 +101,7 @@ export function StakePanel({
                 Agent {s}
               </span>
               <span className="font-display text-xl">
-                {isA ? agentNames[0] : agentNames[1]}
+                {isA ? (live?.nameA ?? "Trend") : (live?.nameB ?? "Contrarian")}
               </span>
             </button>
           );
@@ -139,13 +151,13 @@ export function StakePanel({
       </button>
 
       {disabled && <p className="mt-3 text-sm text-muted">{lockedReason}</p>}
-      {note && <p className="mt-3 break-words font-mono text-xs text-muted">{note}</p>}
+      {note && <p className="mt-3 font-mono text-xs text-muted">{note}</p>}
 
       <p className="mt-4 border-t border-rule pt-3 text-xs leading-relaxed text-muted">
         One side per round. Unmatched stake is refunded.{" "}
-        {LIVE
-          ? "The stake is sent on-chain from your connected wallet."
-          : "Preview only: no wallet transaction is sent."}
+        {live
+          ? "Stakes are sent to the deployed program from your connected wallet."
+          : "Wallet is not connected in this preview."}
       </p>
     </section>
   );

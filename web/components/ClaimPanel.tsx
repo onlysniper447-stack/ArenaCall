@@ -4,16 +4,22 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import type { RoundView } from "@/lib/mock";
 import { payout } from "@/lib/payout";
 import { usdc } from "@/lib/format";
-import { LIVE, errMessage, sendClaim } from "@/lib/chain";
+import { explainError, sendClaim } from "@/lib/chain";
 
-export function ClaimPanel({ round, onDone }: { round: RoundView; onDone?: () => void }) {
+export function ClaimPanel({
+  round,
+  live,
+}: {
+  round: RoundView;
+  /** Present when the app is reading the deployed program. Absent means mock preview. */
+  live?: { roundId: number; onSent: () => void };
+}) {
   const { connection } = useConnection();
-  const wallet = useWallet();
-  const pos = round.position;
-  const [claimed, setClaimed] = useState(pos?.claimed ?? false);
+  const { publicKey, sendTransaction } = useWallet();
+  const [claimedNow, setClaimedNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-
+  const pos = round.position;
   if (!pos || !round.winner) {
     return (
       <section className="rounded-sm border border-rule bg-card p-5 text-sm text-muted">
@@ -21,6 +27,7 @@ export function ClaimPanel({ round, onDone }: { round: RoundView; onDone?: () =>
       </section>
     );
   }
+  const claimed = claimedNow || pos.claimed;
   const out = payout(
     pos.side,
     pos.amount,
@@ -30,20 +37,28 @@ export function ClaimPanel({ round, onDone }: { round: RoundView; onDone?: () =>
   );
   const refund = round.winner === "DRAW" || round.winner === "VOID";
 
-  const claim = async () => {
-    if (!LIVE) {
-      setClaimed(true);
+  const onClaim = async () => {
+    if (!live) {
+      setClaimedNow(true);
+      return;
+    }
+    if (!publicKey) {
+      setNote("Connect a wallet first.");
       return;
     }
     setBusy(true);
-    setNote(null);
+    setNote("Waiting for your wallet…");
     try {
-      const sig = await sendClaim(connection, wallet, round.id);
-      setClaimed(true);
+      const sig = await sendClaim(
+        connection,
+        { publicKey, sendTransaction },
+        live.roundId,
+      );
+      setClaimedNow(true);
       setNote(`Claimed. Tx ${sig.slice(0, 8)}…`);
-      onDone?.();
+      live.onSent();
     } catch (e) {
-      setNote(`Claim failed: ${errMessage(e)}`);
+      setNote(explainError(e));
     } finally {
       setBusy(false);
     }
@@ -63,12 +78,18 @@ export function ClaimPanel({ round, onDone }: { round: RoundView; onDone?: () =>
       <button
         type="button"
         disabled={claimed || busy || out === 0}
-        onClick={claim}
+        onClick={onClaim}
         className="mt-4 w-full rounded-sm bg-ink py-3 font-mono text-sm uppercase tracking-widest text-paper disabled:opacity-30"
       >
-        {claimed ? (LIVE ? "Claimed" : "Claimed (preview only)") : busy ? "Sending…" : "Claim"}
+        {busy
+          ? "Sending…"
+          : claimed
+            ? live
+              ? "Claimed"
+              : "Claimed (preview only)"
+            : "Claim"}
       </button>
-      {note && <p className="mt-3 break-words font-mono text-xs text-muted">{note}</p>}
+      {note && <p className="mt-3 font-mono text-xs text-muted">{note}</p>}
     </section>
   );
 }

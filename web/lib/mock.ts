@@ -31,7 +31,7 @@ export interface PositionView {
 
 export interface RoundView {
   id: number;
-  market: string; // "BTC/USD", "ETH/USD", "SOL/USD"
+  market: string; // e.g. "BTC/USD"
   durationSec: number;
   startTs: number;
   endTs: number;

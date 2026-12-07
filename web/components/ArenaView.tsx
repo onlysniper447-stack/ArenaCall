@@ -1,8 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useMemo, useState } from "react";
 import { buildRound, type PreviewState, type RoundView } from "@/lib/mock";
-import { LIVE, fetchLatestRound } from "@/lib/chain";
+import { CHAIN_ENABLED } from "@/lib/chain";
+import { useLiveRound } from "@/lib/useLiveRound";
 import { AgentCard } from "@/components/AgentCard";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StakePanel } from "@/components/StakePanel";
@@ -11,62 +11,57 @@ import { StateSwitcher } from "@/components/StateSwitcher";
 import { ResultBanner } from "@/components/ResultBanner";
 import { ClaimPanel } from "@/components/ClaimPanel";
 
+/** Live program data when NEXT_PUBLIC_ARENACALL_PROGRAM_ID is set, otherwise the mock preview. */
 export function ArenaView() {
+  return CHAIN_ENABLED ? <LiveArena /> : <PreviewArena />;
+}
+
+function PreviewArena() {
   const [state, setState] = useState<PreviewState>("open");
-  const mock = useMemo(() => buildRound(state), [state]);
+  const r = useMemo(() => buildRound(state), [state]);
+  return (
+    // key={state} remounts child panels so local mock state (stake, claimed) resets per state
+    <div key={state} className="flex flex-col gap-8">
+      <StateSwitcher current={state} onChange={setState} />
+      <ArenaBody r={r} />
+    </div>
+  );
+}
 
-  const { connection } = useConnection();
-  const { publicKey } = useWallet();
-  const wallet58 = publicKey ? publicKey.toBase58() : null;
-  const [live, setLive] = useState<RoundView | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-
-  useEffect(() => {
-    if (!LIVE) return;
-    let stop = false;
-    const load = async () => {
-      try {
-        const v = await fetchLatestRound(connection, publicKey);
-        if (!stop) {
-          setLive(v);
-          setError(null);
-        }
-      } catch (e) {
-        if (!stop) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (!stop) setLoaded(true);
-      }
-    };
-    load();
-    const timer = setInterval(load, 5000);
-    return () => {
-      stop = true;
-      clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connection, wallet58, tick]);
-
-  const r = LIVE ? live : mock;
-  if (!r) {
+function LiveArena() {
+  const { data, error, loading, refresh } = useLiveRound();
+  if (loading && !data) {
+    return <p className="font-mono text-sm text-muted">Loading the latest round from the chain…</p>;
+  }
+  if (error && !data) {
+    return <p className="font-mono text-sm text-ember">Could not load the round: {error}</p>;
+  }
+  if (!data) {
     return (
       <p className="font-mono text-sm text-muted">
-        {error ? `Could not read the program: ${error}` : loaded ? "No round has been opened yet." : "Loading the latest round…"}
+        No rounds yet. The keeper opens a round when two agents disagree on the next candle.
       </p>
     );
   }
+  return (
+    <div className="flex flex-col gap-8">
+      <ArenaBody r={data.view} live={{ roundId: data.roundId, onSent: refresh }} />
+    </div>
+  );
+}
 
-  const now = Math.floor(Date.now() / 1000);
-  const locked = r.status !== "OPEN" || now >= r.startTs;
+function ArenaBody({
+  r,
+  live,
+}: {
+  r: RoundView;
+  live?: { roundId: number; onSent: () => void };
+}) {
+  const locked = r.status !== "OPEN";
   const resolved = r.status === "SETTLED" || r.status === "VOID";
 
   return (
-    // key remounts child panels so local panel state (stake, claimed) resets per round or preview state
-    <div key={LIVE ? r.id : state} className="flex flex-col gap-8">
-      {!LIVE && <StateSwitcher current={state} onChange={setState} />}
-
+    <>
       <section className="flex flex-col gap-4 border-b border-rule pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-muted">
@@ -100,7 +95,10 @@ export function ArenaView() {
         </div>
 
         {resolved ? (
-          <ClaimPanel round={r} onDone={reload} />
+          <ClaimPanel
+            round={r}
+            live={live ? { roundId: live.roundId, onSent: live.onSent } : undefined}
+          />
         ) : (
           <div className="flex flex-col gap-4">
             {r.position && (
@@ -111,18 +109,25 @@ export function ArenaView() {
             )}
             <StakePanel
               disabled={locked}
-              roundId={LIVE ? r.id : undefined}
-              agentNames={[r.agentA.name, r.agentB.name]}
-              onDone={reload}
               lockedReason={
                 r.status === "LIVE"
                   ? "The round has started. Staking is closed."
+                  : undefined
+              }
+              live={
+                live
+                  ? {
+                      roundId: live.roundId,
+                      nameA: r.agentA.name,
+                      nameB: r.agentB.name,
+                      onSent: live.onSent,
+                    }
                   : undefined
               }
             />
           </div>
         )}
       </section>
-    </div>
+    </>
   );
 }
