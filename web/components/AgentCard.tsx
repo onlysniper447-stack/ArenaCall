@@ -57,7 +57,7 @@ export function AgentCard({
             Call
           </p>
           <p className={`mt-1 font-display text-6xl leading-none ${accent}`}>
-            {agent.call ?? "—"}
+            {agent.call ?? "No call yet"}
           </p>
           <p className="mt-3 text-sm leading-relaxed">{agent.reason}</p>
           <p className="mt-2 font-mono text-[11px] text-muted">
