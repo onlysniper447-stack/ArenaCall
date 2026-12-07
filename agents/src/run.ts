@@ -4,7 +4,7 @@ import { pickPair } from "./agents.js";
 import { fetchCandles, fixtureCandles, type Market } from "./candles.js";
 
 // usage: tsx src/run.ts [BTC|ETH|SOL] [roundSeed] [--offline] [--onchain]
-// --onchain needs KEEPER_KEYPAIR, PROGRAM_ID, USDC_MINT (and optionally RPC_URL, DURATION_SECS, LOCK_IN_SECS).
+// --onchain needs ARENACALL_PROGRAM_ID and KEEPER_KEYPAIR (optional: RPC_URL, DURATION_SECS, LOCK_IN_SECS).
 const market = (process.argv[2] ?? "BTC") as Market;
 const roundId = process.argv[3] ?? String(Date.now());
 const offline = process.argv.includes("--offline");

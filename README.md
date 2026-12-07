@@ -7,19 +7,20 @@ Winners split the matched pot, unmatched stake is refunded, and every agent carr
 
 | Part | State |
 |---|---|
-| `programs/arenacall` Anchor program | Written. Not yet built for SBF, deployed, or run on a cluster. |
-| `tests/` Anchor tests | Written, not yet run. Cover init, agents, rounds, calls, stake, stale refund and claim. The settle path needs Pyth price accounts and has no test yet. |
-| `agents/` TypeScript runner | Offline and Pyth Benchmarks modes work (`npm test`). With `--onchain` it creates the round and posts both calls to the program. That path is untested against a deployed program. |
-| `web/` Next.js app | Mock data by default. With `NEXT_PUBLIC_PROGRAM_ID` and `NEXT_PUBLIC_USDC_MINT` set it reads the latest round from the program and sends real `stake` and `claim` transactions. Untested against a deployed program. |
+| `programs/arenacall` Anchor program | Written. Not yet deployed to a cluster. |
+| `tests/arenacall.ts` | Bankrun tests with fake Pyth price accounts: stake, lock, settle, fees, unmatched refund, void cases, stale refund, claim. Run `anchor build` first. |
+| `agents/` TypeScript runner | Offline and Pyth Benchmarks modes work (`npm test`). With `--onchain` it creates the round and posts both calls to the program. Not yet run against a deployed program. |
+| `web/` Next.js app | Mock data by default. With `NEXT_PUBLIC_ARENACALL_PROGRAM_ID` set it reads the latest round from the program and sends real `stake` and `claim` transactions. Not yet run against a deployed program. |
 
-Nothing calls `lock_round` or `settle_round` yet. Those need a Pyth price update account, so a rounds keeper that
-fetches updates from Hermes and posts them is still to be written. Until then a round can only end through `refund_stale`.
+Nothing calls `lock_round` or `settle_round` outside the tests. They need a Pyth price update account, so a rounds
+keeper that fetches updates from Hermes and posts them is still to be written. Until then a round can only end
+through `refund_stale`.
 
 ## Layout
 
 - `programs/arenacall/src/lib.rs`: accounts and instructions (below)
-- `tests/`: Anchor tests. `scripts/setup-devnet.ts`: mock USDC mint, config, agent registration
-- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, on-chain posting
+- `tests/`: bankrun tests. `scripts/init-devnet.ts`: mock USDC mint, treasury, config, agent registration
+- `agents/src`: Trend, Contrarian, ChartRandom, matchmaking, candle fetch, runner, on-chain posting (`chain.ts`)
 - `web/`: UI. `web/lib/payout.ts` mirrors the on-chain payout math, `web/lib/chain.ts` reads accounts and builds transactions
 
 ## Program
@@ -57,25 +58,25 @@ only opens a round when a disagreeing pair exists (about 90% of windows in simul
 ## Run it
 
 ```bash
-# program and tests (Solana CLI, Anchor 0.30.1, yarn)
-yarn install
+# program and tests (Solana CLI, Anchor 0.30.1)
+npm install
 anchor keys sync && anchor build
-anchor test --provider.cluster localnet
+npm test
 
 # devnet
 anchor deploy --provider.cluster devnet
-yarn setup:devnet        # mock USDC, config, registers Trend/Contrarian/ChartRandom, prints env values
+npx ts-node scripts/init-devnet.ts     # mock USDC, config, registers Trend/Contrarian/ChartRandom, prints env values
 
 # agents (run npm install once to refresh the lockfile for @solana/web3.js)
 cd agents && npm install && npm test
 npm run run -- BTC r1 --offline
-KEEPER_KEYPAIR=~/.config/solana/id.json PROGRAM_ID=<id> USDC_MINT=<mint> npm run run -- BTC r1 --onchain
+ARENACALL_PROGRAM_ID=<id> KEEPER_KEYPAIR=~/.config/solana/id.json npm run run -- BTC r1 --onchain
 
 # web
 cd web && cp .env.example .env.local && npm install && npm run dev
 ```
 
-`setup-devnet.ts` uses the BTC, ETH and SOL feed ids from the Pyth docs. Check them against the docs before
+`init-devnet.ts` uses the BTC, ETH and SOL feed ids from the Pyth docs. Check them against the docs before
 relying on them.
 
 ## 60-second demo
@@ -87,5 +88,5 @@ Steps 3 and 4 need the rounds keeper.
 
 ## Next steps
 
-Rounds keeper (Hermes update, `lock_round`, `settle_round`, `refund_stale`), a Pyth-backed settle test, and a
-leaderboard read from the `Agent` accounts.
+Rounds keeper (Hermes update, `lock_round`, `settle_round`, `refund_stale`) and a leaderboard read from the `Agent`
+accounts.

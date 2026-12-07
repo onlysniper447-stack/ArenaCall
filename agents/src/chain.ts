@@ -13,13 +13,16 @@ import {
 import type { Call } from "./agents.js";
 import type { Market } from "./candles.js";
 
-// Posts a round and both agent calls to the arenacall program in one transaction.
-// Instruction data is encoded by hand (Anchor discriminator + borsh) so no IDL is needed.
+// Creates a round and posts both agent calls to the arenacall program in one transaction.
+// Instruction data is encoded by hand (Anchor discriminator + borsh), so no IDL is needed.
+// Env: ARENACALL_PROGRAM_ID, KEEPER_KEYPAIR (path), optional RPC_URL. The USDC mint is read from the config account.
 
 const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const MARKET_INDEX: Record<string, number> = { BTC: 0, ETH: 1, SOL: 2 };
-// Config layout after the 8 byte discriminator: 3 pubkeys, 3 feed ids, u16, 3 x i64/u64, then next_round_id.
-const NEXT_ROUND_ID_OFFSET = 8 + 3 * 32 + 3 * 32 + 2 + 8 + 8 + 8;
+// Config layout after the 8 byte discriminator: authority, usdc_mint, treasury (pubkeys), 3 feed ids,
+// max_move_bps (u16), price_window_secs, grace_secs, min_stake (8 bytes each), then next_round_id.
+const CONFIG_USDC_MINT = 8 + 32;
+const CONFIG_NEXT_ROUND_ID = 8 + 3 * 32 + 3 * 32 + 2 + 8 + 8 + 8;
 
 function need(name: string): string {
   const v = process.env[name];
@@ -47,15 +50,17 @@ export async function postRound(opts: {
   b: SideCall;
 }): Promise<{ roundId: number; signature: string }> {
   const connection = new Connection(process.env.RPC_URL ?? "https://api.devnet.solana.com", "confirmed");
-  const programId = new PublicKey(need("PROGRAM_ID"));
-  const mint = new PublicKey(need("USDC_MINT"));
+  const programId = new PublicKey(need("ARENACALL_PROGRAM_ID"));
   const keeper = loadKeeper();
   const pda = (...seeds: Uint8Array[]) => PublicKey.findProgramAddressSync(seeds, programId)[0];
 
   const config = pda(Buffer.from("config"));
   const info = await connection.getAccountInfo(config);
-  if (!info || !info.owner.equals(programId)) throw new Error("config account not found, run the setup script first");
-  const roundId = info.data.readBigUInt64LE(NEXT_ROUND_ID_OFFSET);
+  if (!info || !info.owner.equals(programId)) {
+    throw new Error("config account not found, run scripts/init-devnet.ts first");
+  }
+  const mint = new PublicKey(info.data.subarray(CONFIG_USDC_MINT, CONFIG_USDC_MINT + 32));
+  const roundId = info.data.readBigUInt64LE(CONFIG_NEXT_ROUND_ID);
 
   const round = pda(Buffer.from("round"), u64(roundId));
   const vault = pda(Buffer.from("vault"), round.toBytes());
