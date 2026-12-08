@@ -36,7 +36,7 @@ jobs:
 
       - name: Verify SBPF version
         run: |
-          flags=$(readelf -h target/deploy/arenacall.so | awk '/Flags:/ {print $2}')
+          flags=$(readelf -h target/deploy/arenacall.so | awk '/Flags:/ {print $2}' | tr -d ',')
           echo "ELF flags: $flags"
           if [ "$flags" != "0x3" ]; then
             echo "Unexpected SBPF flags $flags (expected v3)"; exit 1
