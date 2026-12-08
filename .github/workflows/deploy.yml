@@ -32,7 +32,7 @@ jobs:
 
       - name: Build program
         # Devnet only accepts SBPF v3 deployments.
-        run: anchor build --no-idl -- --arch v3--tools-version v1.57
+        run: anchor build --no-idl -- --arch v3 --tools-version v1.57
 
       - name: Verify SBPF version
         run: |
