@@ -32,7 +32,7 @@ jobs:
 
       - name: Build program
         # Devnet only accepts SBPF v3 deployments.
-        run: anchor build --no-idl -- --tools-version v1.57
+        run: anchor build --no-idl -- --tools-version v1.57 --arch v3
 
       - name: Show ELF flags
         run: readelf -h target/deploy/arenacall.so | grep Flags
@@ -44,4 +44,4 @@ jobs:
           echo "$SOLANA_KEYPAIR" > /tmp/id.json
           solana config set --url https://api.devnet.solana.com
           solana config set --keypair /tmp/id.json
-          anchor deploy --provider.cluster devnet --provider.wallet /tmp/id.json
+          solana program deploy target/deploy/arenacall.so --program-id target/deploy/arenacall-keypair.json --skip-feature-verify
