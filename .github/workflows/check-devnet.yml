@@ -15,7 +15,7 @@ jobs:
       - name: Feature status
         run: |
           solana --version
-          solana feature status -u devnet | grep -E "B8JJXCy5|5cC3foj7" || true
+          solana feature status -u devnet | grep -E "B8JJXCy5|5cC3foj7" || echo "Feature IDs not listed"
 
       - name: Program address
-        run: solana program show EjYyunCu5Ucnv6v6rixvXmRGGqst9fi1CYbe49gEWo9v -u devnet || true
+        run: solana program show EjYyunCu5Ucnv6v6rixvXmRGGqst9fi1CYbe49gEWo9v -u devnet
