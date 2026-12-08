@@ -37,16 +37,12 @@ jobs:
       - name: Show ELF flags
         run: readelf -h target/deploy/arenacall.so | grep Flags
 
-      - name: Debug deploy file
-        run: |
-          solana --version
-          ls -l target/deploy/arenacall.so
-          od -A x -t x1z -N 64 target/deploy/arenacall.so
-
       - name: Deploy to Devnet
         env:
           SOLANA_KEYPAIR: ${{ secrets.SOLANA_KEYPAIR }}
         run: |
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana --version
           echo "$SOLANA_KEYPAIR" > /tmp/id.json
           solana config set --url https://api.devnet.solana.com
           solana config set --keypair /tmp/id.json
