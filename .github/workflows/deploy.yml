@@ -17,7 +17,7 @@ jobs:
 
       - name: Install Anchor
         run: |
-          cargo install --git https://github.com/coral-xyz/anchor avm --force
+          cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
           avm install 0.31.2
           avm use 0.31.2
 
