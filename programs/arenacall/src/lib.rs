@@ -148,7 +148,7 @@ pub mod arenacall {
 
         token::transfer(
             CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
+                ctx.accounts.token_program.key(),
                 Transfer {
                     from: ctx.accounts.user_token.to_account_info(),
                     to: ctx.accounts.vault.to_account_info(),
@@ -260,7 +260,7 @@ pub mod arenacall {
                 if amt > 0 {
                     token::transfer(
                         CpiContext::new_with_signer(
-                            ctx.accounts.token_program.to_account_info(),
+                            ctx.accounts.token_program.key(),
                             Transfer {
                                 from: ctx.accounts.vault.to_account_info(),
                                 to,
@@ -304,7 +304,7 @@ pub mod arenacall {
         let seeds: &[&[u8]] = &[b"round", id.as_ref(), &[r.bump]];
         token::transfer(
             CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
+                ctx.accounts.token_program.key(),
                 Transfer {
                     from: ctx.accounts.vault.to_account_info(),
                     to: ctx.accounts.user_token.to_account_info(),
