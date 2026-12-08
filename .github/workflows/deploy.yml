@@ -41,7 +41,8 @@ jobs:
         env:
           SOLANA_KEYPAIR: ${{ secrets.SOLANA_KEYPAIR }}
         run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.3.0/install)"
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana --version
           echo "$SOLANA_KEYPAIR" > /tmp/id.json
           solana config set --url https://api.devnet.solana.com
-          solana config set --keypair /tmp/id.json
-          solana program deploy target/deploy/arenacall.so --program-id target/deploy/arenacall-keypair.json --skip-feature-verify
