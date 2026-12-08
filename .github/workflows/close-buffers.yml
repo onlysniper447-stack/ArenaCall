@@ -1,0 +1,40 @@
+name: Close leaked deploy buffers
+
+# Manual cleanup: closes buffer accounts left behind by failed deploys and
+# returns their lamports to the deployer wallet. Buffers are closed by their
+# authority, which is the deployer key stored in SOLANA_KEYPAIR.
+
+on:
+  workflow_dispatch:
+    inputs:
+      buffers:
+        description: "Space-separated buffer account addresses to close"
+        required: true
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Solana CLI
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
+
+      - name: Close buffers
+        env:
+          BUFFERS: ${{ inputs.buffers }}
+          KEYPAIR: ${{ secrets.SOLANA_KEYPAIR }}
+        run: |
+          printf '%s' "$KEYPAIR" > /tmp/id.json
+          solana config set --url https://api.devnet.solana.com --keypair /tmp/id.json
+          solana balance
+          failed=0
+          for b in $BUFFERS; do
+            if solana program close "$b" --bypass-warning; then
+              echo "closed $b"
+            else
+              echo "FAILED $b"; failed=1
+            fi
+          done
+          solana balance
+          exit $failed
