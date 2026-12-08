@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-arenacall = "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"
+arenacall = "EjYyunCu5Ucnv6v6rixvXmRGGqst9fi1CYbe49gEWo9v"
 
 [provider]
 cluster = "devnet"
