@@ -10,27 +10,27 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Solana CLI (pinned to 2.3.0, matching the Codespace)
+      - name: Install Solana CLI (4.3.0, needed for SBPF v3)
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/v2.3.0/install)"
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.3.0/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
 
       - name: Install Anchor
         run: |
           cargo install --git https://github.com/coral-xyz/anchor avm --force
-          avm install 0.30.1
-          avm use 0.30.1
+          avm install 0.31.2
+          avm use 0.31.2
 
       - name: Build program
-        # Devnet rejects the v3 default and the v0 and v1 builds, so build for v2.
-        run: anchor build --no-idl -- --arch v2
+        # Devnet only accepts SBPF v3 deployments.
+        run: anchor build --no-idl -- --arch v3
 
       - name: Verify SBPF version
         run: |
           flags=$(readelf -h target/deploy/arenacall.so | awk '/Flags:/ {print $2}')
           echo "ELF flags: $flags"
-          if [ "$flags" != "0x2" ]; then
-            echo "Unexpected SBPF flags $flags (expected v2)"; exit 1
+          if [ "$flags" != "0x3" ]; then
+            echo "Unexpected SBPF flags $flags (expected v3)"; exit 1
           fi
 
       - name: Deploy to Devnet
