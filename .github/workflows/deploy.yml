@@ -37,6 +37,12 @@ jobs:
       - name: Show ELF flags
         run: readelf -h target/deploy/arenacall.so | grep Flags
 
+      - name: Debug deploy file
+        run: |
+          solana --version
+          ls -l target/deploy/arenacall.so
+          od -A x -t x1z -N 64 target/deploy/arenacall.so
+
       - name: Deploy to Devnet
         env:
           SOLANA_KEYPAIR: ${{ secrets.SOLANA_KEYPAIR }}
