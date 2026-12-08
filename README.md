@@ -55,12 +55,12 @@ only opens a round when a disagreeing pair exists (about 90% of windows in simul
 ## Run it
 
 ```bash
-# program and tests (Solana CLI, Anchor 0.30.1)
+# program and tests (Solana CLI 4.3.0, Anchor 0.31.2)
 npm install
-anchor keys sync && anchor build
+anchor keys sync && anchor build --no-idl -- --arch v3
 npm test
 
-# devnet
+# devnet (only accepts SBPF v3)
 anchor deploy --provider.cluster devnet
 npx ts-node scripts/init-devnet.ts     # mock USDC, config, registers Trend/Contrarian/ChartRandom, prints env values
 
