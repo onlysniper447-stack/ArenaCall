@@ -21,6 +21,15 @@ jobs:
           avm install 0.31.2
           avm use 0.31.2
 
+      - name: Add program key
+        env:
+          PROGRAM_KEYPAIR: ${{ secrets.PROGRAM_KEYPAIR }}
+        run: |
+          mkdir -p target/deploy
+          echo "$PROGRAM_KEYPAIR" > target/deploy/arenacall-keypair.json
+          test "$(solana address -k target/deploy/arenacall-keypair.json)" = "EjYyunCu5Ucnv6v6rixvXmRGGqst9fi1CYbe49gEWo9v"
+          anchor keys sync
+
       - name: Build program
         # Devnet only accepts SBPF v3 deployments.
         run: anchor build --no-idl -- --arch v3
