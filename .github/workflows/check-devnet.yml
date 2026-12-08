@@ -12,6 +12,11 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v4.3.0/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
 
+      - name: Set up keypair
+        run: |
+          solana-keygen new --no-bip39-passphrase --silent -o /tmp/id.json
+          solana config set --keypair /tmp/id.json
+
       - name: Feature status
         run: |
           solana --version
