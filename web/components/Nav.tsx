@@ -1,12 +1,19 @@
 "use client";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useWallet } from "@solana/wallet-adapter-react";
 
 const WalletMultiButton = dynamic(
   async () =>
     (await import("@solana/wallet-adapter-react-ui")).WalletMultiButton,
   { ssr: false },
 );
+
+// Before connecting, the button always reads "Connect wallet". Once connected, the library shows the address.
+function WalletButton() {
+  const { connected } = useWallet();
+  return <WalletMultiButton>{connected ? undefined : "Connect wallet"}</WalletMultiButton>;
+}
 
 // Phones: logo and wallet share the first row, the links wrap to a full-width second row.
 // Desktop (sm and up): one row.
@@ -28,7 +35,7 @@ export function Nav() {
             How it works
           </Link>
         </nav>
-        <WalletMultiButton />
+        <WalletButton />
       </div>
     </header>
   );
