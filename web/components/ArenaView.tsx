@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { buildRound, type PreviewState, type RoundView } from "@/lib/mock";
 import { CHAIN_ENABLED } from "@/lib/chain";
 import { useLiveRound } from "@/lib/useLiveRound";
-import type { MarketId } from "@/lib/markets";
+import { MARKETS, type MarketId } from "@/lib/markets";
 import { AgentCard } from "@/components/AgentCard";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StakePanel } from "@/components/StakePanel";
@@ -78,6 +78,8 @@ function ArenaBody({
   const locked = r.status !== "OPEN";
   const resolved = r.status === "SETTLED" || r.status === "VOID";
   const minutes = r.durationSec / 60;
+  // Calls are scoped to one market and round. Markets share round numbers, so combine them.
+  const callRoundId = MARKETS.indexOf(r.market as MarketId) * 1_000_000 + r.id;
 
   return (
     <>
@@ -156,12 +158,12 @@ function ArenaBody({
       </section>
 
       <section className="grid gap-6 md:grid-cols-[320px_1fr]">
-        <CallPanel roundId={r.id} locked={locked} />
+        <CallPanel roundId={callRoundId} locked={locked} />
         <div className="min-w-0">
           <p className="mb-3 font-mono text-[11px] uppercase tracking-widest text-muted">
             Calls on this round
           </p>
-          <CallFeed roundId={r.id} locked={locked} />
+          <CallFeed roundId={callRoundId} locked={locked} />
         </div>
       </section>
     </>
