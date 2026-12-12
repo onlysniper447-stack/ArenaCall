@@ -28,7 +28,7 @@ function PreviewArena({ market }: { market: MarketId }) {
   const [state, setState] = useState<PreviewState>("open");
   const r = useMemo(() => ({ ...buildRound(state), market }), [state, market]);
   return (
-    // key remounts child panels so local mock state (stake, claimed) resets per market and state
+    // key remounts child panels so local mock state (stake, claimed, picked agent) resets per market and state
     <div key={`${market}-${state}`} className="flex flex-col gap-8">
       <StateSwitcher current={state} onChange={setState} />
       <ArenaBody r={r} />
@@ -73,6 +73,7 @@ function ArenaBody({
   r: RoundView;
   live?: { roundId: number; onSent: () => void };
 }) {
+  const [pick, setPick] = useState<"A" | "B" | null>(null);
   const locked = r.status !== "OPEN";
   const resolved = r.status === "SETTLED" || r.status === "VOID";
   const minutes = r.durationSec / 60;
@@ -94,8 +95,22 @@ function ArenaBody({
       {resolved && <ResultBanner round={r} />}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <AgentCard agent={r.agentA} winner={r.winner} side="A" />
-        <AgentCard agent={r.agentB} winner={r.winner} side="B" />
+        <AgentCard
+          agent={r.agentA}
+          winner={r.winner}
+          side="A"
+          selected={pick === "A"}
+          disabled={locked}
+          onSelect={() => setPick("A")}
+        />
+        <AgentCard
+          agent={r.agentB}
+          winner={r.winner}
+          side="B"
+          selected={pick === "B"}
+          disabled={locked}
+          onSelect={() => setPick("B")}
+        />
       </div>
 
       <section className="grid gap-6 md:grid-cols-[1fr_320px]">
@@ -138,6 +153,8 @@ function ArenaBody({
               }
               callA={r.agentA.call}
               callB={r.agentB.call}
+              side={pick}
+              onSideChange={setPick}
               live={
                 live
                   ? {

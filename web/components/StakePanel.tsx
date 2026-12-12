@@ -20,6 +20,8 @@ export function StakePanel({
   lockedReason = "Staking closes when the round starts.",
   callA,
   callB,
+  side: sideProp,
+  onSideChange,
   live,
 }: {
   disabled: boolean;
@@ -27,12 +29,20 @@ export function StakePanel({
   /** Each agent's call, so the YES (UP, green) and NO (DOWN, red) buttons match the round. */
   callA: Call;
   callB: Call;
+  /** Controlled selection (set by tapping an agent card). Omit to let the panel track its own pick. */
+  side?: "A" | "B" | null;
+  onSideChange?: (s: "A" | "B") => void;
   /** Present when the app is reading the deployed program. Absent means mock preview. */
   live?: StakeLive;
 }) {
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
-  const [side, setSide] = useState<"A" | "B" | null>(null);
+  const [localSide, setLocalSide] = useState<"A" | "B" | null>(null);
+  const side = sideProp !== undefined ? sideProp : localSide;
+  const pickSide = (s: "A" | "B") => {
+    setLocalSide(s);
+    onSideChange?.(s);
+  };
   const [amount, setAmount] = useState("1.00");
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,7 +107,7 @@ export function StakePanel({
               type="button"
               disabled={disabled}
               aria-pressed={selected}
-              onClick={() => setSide(s)}
+              onClick={() => pickSide(s)}
               className={`min-w-0 rounded-sm border px-3 py-4 text-left transition disabled:opacity-40 sm:px-4 ${
                 selected
                   ? `${sideBg(call)} ${sideBorder(call)} text-white`

@@ -6,10 +6,17 @@ export function AgentCard({
   agent,
   winner,
   side,
+  selected = false,
+  disabled = false,
+  onSelect,
 }: {
   agent: AgentView;
   winner: Winner;
   side: "A" | "B";
+  selected?: boolean;
+  disabled?: boolean;
+  /** When set, the card shows a button that picks this agent in the stake panel. */
+  onSelect?: () => void;
 }) {
   const total = agent.wins + agent.losses + agent.draws;
   const winRate = total ? agent.wins / total : 0;
@@ -19,7 +26,11 @@ export function AgentCard({
   const lost = resolved && winner !== "DRAW" && !won;
 
   return (
-    <article className="flex min-w-0 flex-col rounded-sm border border-rule bg-card">
+    <article
+      className={`flex min-w-0 flex-col rounded-sm border bg-card ${
+        selected ? "border-ink" : "border-rule"
+      }`}
+    >
       <div className={`h-1 ${sideBg(agent.call)}`} />
 
       <div className="flex flex-1 flex-col gap-5 p-4 sm:p-5">
@@ -86,6 +97,20 @@ export function AgentCard({
             <dd className="tabular-nums">{pct(winRate)}</dd>
           </div>
         </dl>
+
+        {onSelect && (
+          <button
+            type="button"
+            aria-pressed={selected}
+            disabled={disabled}
+            onClick={onSelect}
+            className={`mt-auto rounded-sm py-3 font-mono text-xs uppercase tracking-widest transition disabled:opacity-30 ${
+              selected ? `${sideBg(agent.call)} text-white` : "border border-rule hover:border-ink"
+            }`}
+          >
+            {selected ? `Backing ${agent.name}` : `Back ${agent.name}`}
+          </button>
+        )}
       </div>
     </article>
   );
