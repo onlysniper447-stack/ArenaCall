@@ -10,6 +10,8 @@ import { VolumeBar } from "@/components/VolumeBar";
 import { StateSwitcher } from "@/components/StateSwitcher";
 import { ResultBanner } from "@/components/ResultBanner";
 import { ClaimPanel } from "@/components/ClaimPanel";
+import { CallPanel } from "@/components/CallPanel";
+import { CallFeed } from "@/components/CallFeed";
 
 /** Live program data when NEXT_PUBLIC_ARENACALL_PROGRAM_ID is set, otherwise the mock preview. */
 export function ArenaView() {
@@ -135,6 +137,16 @@ function ArenaBody({
             />
           </div>
         )}
+      </section>
+
+      <section className="grid gap-6 md:grid-cols-[320px_1fr]">
+        <CallPanel roundId={r.id} locked={locked} />
+        <div className="min-w-0">
+          <p className="mb-3 font-mono text-[11px] uppercase tracking-widest text-muted">
+            Calls on this round
+          </p>
+          <CallFeed roundId={r.id} locked={locked} />
+        </div>
       </section>
     </>
   );
