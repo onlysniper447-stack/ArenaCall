@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { buildRound, type PreviewState, type RoundView } from "@/lib/mock";
 import { CHAIN_ENABLED } from "@/lib/chain";
 import { useLiveRound } from "@/lib/useLiveRound";
+import type { MarketId } from "@/lib/markets";
 import { AgentCard } from "@/components/AgentCard";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StakePanel } from "@/components/StakePanel";
@@ -12,25 +13,32 @@ import { ResultBanner } from "@/components/ResultBanner";
 import { ClaimPanel } from "@/components/ClaimPanel";
 import { CallPanel } from "@/components/CallPanel";
 import { CallFeed } from "@/components/CallFeed";
+import { MarketPicker } from "@/components/MarketPicker";
 
 /** Live program data when NEXT_PUBLIC_ARENACALL_PROGRAM_ID is set, otherwise the mock preview. */
 export function ArenaView() {
-  return CHAIN_ENABLED ? <LiveArena /> : <PreviewArena />;
+  const [market, setMarket] = useState<MarketId>("BTC/USD");
+  return (
+    <div className="flex flex-col gap-8">
+      <MarketPicker value={market} onChange={setMarket} />
+      {CHAIN_ENABLED ? <LiveArena market={market} /> : <PreviewArena market={market} />}
+    </div>
+  );
 }
 
-function PreviewArena() {
+function PreviewArena({ market }: { market: MarketId }) {
   const [state, setState] = useState<PreviewState>("open");
-  const r = useMemo(() => buildRound(state), [state]);
+  const r = useMemo(() => ({ ...buildRound(state), market }), [state, market]);
   return (
-    // key={state} remounts child panels so local mock state (stake, claimed) resets per state
-    <div key={state} className="flex flex-col gap-8">
+    // key remounts child panels so local mock state (stake, claimed, calls) resets per market and state
+    <div key={`${market}-${state}`} className="flex flex-col gap-8">
       <StateSwitcher current={state} onChange={setState} />
       <ArenaBody r={r} />
     </div>
   );
 }
 
-function LiveArena() {
+function LiveArena({ market }: { market: MarketId }) {
   const { data, error, loading, refresh } = useLiveRound();
   if (loading && !data) {
     return <p className="font-mono text-sm text-muted">Loading the latest round from the chain…</p>;
@@ -45,8 +53,16 @@ function LiveArena() {
       </p>
     );
   }
+  // The program stores one latest round across all markets, so other markets have no round to show yet.
+  if (data.view.market !== market) {
+    return (
+      <p className="font-mono text-sm text-muted">
+        No round is open on {market} right now. The keeper opens one when two agents disagree.
+      </p>
+    );
+  }
   return (
-    <div className="flex flex-col gap-8">
+    <div key={market} className="flex flex-col gap-8">
       <ArenaBody r={data.view} live={{ roundId: data.roundId, onSent: refresh }} />
     </div>
   );
