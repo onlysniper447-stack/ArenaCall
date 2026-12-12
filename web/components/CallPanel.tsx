@@ -22,7 +22,7 @@ export function CallPanel({ roundId, locked }: { roundId: number; locked: boolea
     const r = postCall({ roundId, author: user, side, amount: value, note, locked });
     if (r.ok) {
       setNote("");
-      setMessage("Posted. Others can follow or duel it.");
+      setMessage("Posted. Others can follow your call.");
     } else {
       setMessage(r.error);
     }
