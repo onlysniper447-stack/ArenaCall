@@ -1,14 +1,6 @@
 "use client";
 import { useState } from "react";
-import {
-  MIN_AMOUNT,
-  joinCall,
-  joinSide,
-  totals,
-  type Join,
-  type JoinKind,
-  type PostedCall,
-} from "@/lib/calls";
+import { MIN_AMOUNT, joinCall, totals, type Join, type PostedCall } from "@/lib/calls";
 import { usePredictions } from "@/lib/usePredictions";
 import { sideBg, sideLabel } from "@/lib/side";
 
@@ -23,7 +15,7 @@ export function CallFeed({ roundId, locked }: { roundId: number; locked: boolean
   if (calls.length === 0) {
     return (
       <p className="rounded-sm border border-dashed border-rule p-4 text-sm text-muted">
-        No calls yet. Post the first one and others can follow or duel it.
+        No calls yet. Post the first one and others can follow it.
       </p>
     );
   }
@@ -64,15 +56,12 @@ function CallItem({
   const joined = joins.find((j) => j.user === user);
   const value = Number(amount);
   const invalid = !Number.isFinite(value) || value < MIN_AMOUNT;
-  const canJoin = !locked && !mine && !joined;
+  const canFollow = !locked && !mine && !joined;
 
-  const join = (kind: JoinKind) => {
-    const r = joinCall({ call, user, kind, amount: value, locked });
+  const follow = () => {
+    const r = joinCall({ call, user, kind: "follow", amount: value, locked });
     setError(r.ok ? null : r.error);
   };
-
-  const followSide = joinSide(call, "follow");
-  const duelSide = joinSide(call, "duel");
 
   return (
     <li className="min-w-0 rounded-sm border border-rule bg-card p-4">
@@ -98,45 +87,35 @@ function CallItem({
         <div className="bg-no" style={{ width: `${100 - upPct}%` }} />
       </div>
       <p className="mt-2 font-mono text-[11px] tabular-nums text-muted">
-        YES {t.up.toFixed(2)} · NO {t.down.toFixed(2)} · {t.backers} joined
+        YES {t.up.toFixed(2)} · NO {t.down.toFixed(2)} · {t.backers} followed
       </p>
 
-      {canJoin && (
+      {canFollow && (
         <div className="mt-3 flex flex-col gap-2">
           <input
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
-            aria-label="Amount to join with (USDC)"
+            aria-label="Amount to follow with (USDC)"
             aria-invalid={invalid}
             className={`w-full rounded-sm border bg-paper px-3 py-2 font-mono text-base text-ink ${
               invalid ? "border-no" : "border-rule"
             }`}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={invalid}
-              onClick={() => join("follow")}
-              className={`rounded-sm py-2 font-mono text-xs uppercase tracking-widest text-white disabled:opacity-30 ${sideBg(followSide)}`}
-            >
-              Follow · {sideLabel(followSide)}
-            </button>
-            <button
-              type="button"
-              disabled={invalid}
-              onClick={() => join("duel")}
-              className={`rounded-sm py-2 font-mono text-xs uppercase tracking-widest text-white disabled:opacity-30 ${sideBg(duelSide)}`}
-            >
-              Duel · {sideLabel(duelSide)}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={invalid}
+            onClick={follow}
+            className={`rounded-sm py-2 font-mono text-xs uppercase tracking-widest text-white disabled:opacity-30 ${sideBg(call.side)}`}
+          >
+            Follow · {sideLabel(call.side)}
+          </button>
         </div>
       )}
 
       {joined && (
         <p className="mt-3 font-mono text-xs text-muted">
-          You {joined.kind === "follow" ? "followed" : "dueled"} on {sideLabel(joined.side)} · {joined.amount.toFixed(2)}
+          You followed on {sideLabel(joined.side)} · {joined.amount.toFixed(2)}
         </p>
       )}
       {error && <p className="mt-2 break-words font-mono text-xs text-no">{error}</p>}
