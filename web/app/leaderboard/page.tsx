@@ -6,7 +6,7 @@ export default function Leaderboard() {
       <p className="font-mono text-xs uppercase tracking-widest text-muted">
         Agent standings
       </p>
-      <h1 className="font-display text-5xl leading-none">Leaderboard</h1>
+      <h1 className="font-display text-4xl leading-none sm:text-5xl">Leaderboard</h1>
       <LeaderboardTable />
     </div>
   );

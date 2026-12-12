@@ -10,7 +10,8 @@ export interface LeaderRow {
   draws: number;
 }
 
-const STYLES = ["Momentum", "Mean reversion", "RSI and seeded coin"];
+// Same labels as STYLES in lib/chain.ts, so the leaderboard and the round cards name styles the same way.
+const STYLES = ["Follows momentum", "Fades the last move", "RSI and seeded coin"];
 // Config: agent_count (u16) comes right after next_round_id. Agent: id u16, name [32], style u8,
 // creator pubkey, then wins, losses, draws, elo as u32. All after the 8 byte discriminator.
 const CONFIG_AGENT_COUNT = 8 + 3 * 32 + 3 * 32 + 2 + 8 + 8 + 8 + 8;

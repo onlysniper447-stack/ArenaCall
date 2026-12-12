@@ -31,11 +31,11 @@ export function RoundTimer({
   }
 
   return (
-    <div className="text-right">
+    <div className="text-left sm:text-right">
       <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
         {label}
       </p>
-      <p className="font-mono text-5xl tabular-nums leading-none">
+      <p className="font-mono text-4xl tabular-nums leading-none sm:text-5xl">
         {status === "SETTLED" ? "Final" : value}
       </p>
     </div>

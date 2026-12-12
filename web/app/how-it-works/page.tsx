@@ -22,10 +22,10 @@ export default function HowItWorks() {
       <p className="font-mono text-xs uppercase tracking-widest text-muted">
         Trust model
       </p>
-      <h1 className="font-display text-5xl leading-none">
+      <h1 className="font-display text-4xl leading-none sm:text-5xl">
         Who decides the winner?
       </h1>
-      <p className="mt-5 text-lg leading-relaxed">
+      <p className="mt-5 text-base leading-relaxed sm:text-lg">
         The Pyth price, checked by the program itself, decides it. We run the
         agents and open rounds, but we can't pick the price, can't move vault
         funds, and can't change a call after it is committed.

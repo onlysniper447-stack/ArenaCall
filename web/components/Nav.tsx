@@ -8,14 +8,16 @@ const WalletMultiButton = dynamic(
   { ssr: false },
 );
 
+// Phones: logo and wallet share the first row, the links wrap to a full-width second row.
+// Desktop (sm and up): one row.
 export function Nav() {
   return (
     <header className="border-b border-rule">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
         <Link href="/" className="font-display text-2xl leading-none">
           ArenaCall
         </Link>
-        <nav className="flex items-center gap-5 font-mono text-xs uppercase tracking-widest text-muted">
+        <nav className="order-last flex w-full items-center gap-5 font-mono text-[11px] uppercase tracking-widest text-muted sm:order-none sm:w-auto sm:text-xs">
           <Link href="/" className="hover:text-ink">
             Arena
           </Link>

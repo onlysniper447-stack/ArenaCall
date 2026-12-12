@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { explainError, sendStake } from "@/lib/chain";
+import type { Call } from "@/lib/mock";
+import { sideBg, sideBorder, sideLabel } from "@/lib/side";
 
 const MIN_USDC = 0.1;
 const QUICK = [1, 5, 10, 25];
@@ -16,10 +18,15 @@ export interface StakeLive {
 export function StakePanel({
   disabled,
   lockedReason = "Staking closes when the round starts.",
+  callA,
+  callB,
   live,
 }: {
   disabled: boolean;
   lockedReason?: string;
+  /** Each agent's call, so the YES (UP, green) and NO (DOWN, red) buttons match the round. */
+  callA: Call;
+  callB: Call;
   /** Present when the app is reading the deployed program. Absent means mock preview. */
   live?: StakeLive;
 }) {
@@ -33,6 +40,7 @@ export function StakePanel({
   const value = Number(amount);
   const invalid = !Number.isFinite(value) || value < MIN_USDC;
   const canSubmit = !disabled && !busy && side !== null && !invalid;
+  const chosenCall = side === "A" ? callA : side === "B" ? callB : null;
 
   const submit = async () => {
     if (side === null) return;
@@ -66,7 +74,7 @@ export function StakePanel({
   };
 
   return (
-    <section className="rounded-sm border border-rule bg-card p-5">
+    <section className="rounded-sm border border-rule bg-card p-4 sm:p-5">
       <div className="flex items-baseline justify-between">
         <p className="font-mono text-[11px] uppercase tracking-widest text-muted">
           Back an agent
@@ -81,7 +89,8 @@ export function StakePanel({
       <div className="mt-3 grid grid-cols-2 gap-3">
         {(["A", "B"] as const).map((s) => {
           const selected = side === s;
-          const isA = s === "A";
+          const call = s === "A" ? callA : callB;
+          const name = s === "A" ? (live?.nameA ?? "Trend") : (live?.nameB ?? "Contrarian");
           return (
             <button
               key={s}
@@ -89,33 +98,36 @@ export function StakePanel({
               disabled={disabled}
               aria-pressed={selected}
               onClick={() => setSide(s)}
-              className={`rounded-sm border px-4 py-4 text-left transition disabled:opacity-40 ${
+              className={`min-w-0 rounded-sm border px-3 py-4 text-left transition disabled:opacity-40 sm:px-4 ${
                 selected
-                  ? isA
-                    ? "border-signal bg-signal text-white"
-                    : "border-ember bg-ember text-white"
+                  ? `${sideBg(call)} ${sideBorder(call)} text-white`
                   : "border-rule hover:border-ink"
               }`}
             >
-              <span className="block font-mono text-[11px] uppercase tracking-widest opacity-80">
-                Agent {s}
+              <span className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-widest opacity-90">
+                <span>Agent {s}</span>
+                <span
+                  className={`rounded-sm px-1.5 py-0.5 text-[10px] text-white ${
+                    selected ? "bg-white/20" : sideBg(call)
+                  }`}
+                >
+                  {sideLabel(call)}
+                </span>
               </span>
-              <span className="font-display text-xl">
-                {isA ? (live?.nameA ?? "Trend") : (live?.nameB ?? "Contrarian")}
-              </span>
+              <span className="mt-1 block break-words font-display text-xl">{name}</span>
             </button>
           );
         })}
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 grid grid-cols-4 gap-2">
         {QUICK.map((q) => (
           <button
             key={q}
             type="button"
             disabled={disabled}
             onClick={() => setAmount(q.toFixed(2))}
-            className="flex-1 rounded-sm border border-rule py-2 font-mono text-xs tabular-nums hover:border-ink disabled:opacity-40"
+            className="rounded-sm border border-rule py-2 font-mono text-xs tabular-nums hover:border-ink disabled:opacity-40"
           >
             {q}
           </button>
@@ -145,13 +157,15 @@ export function StakePanel({
         type="button"
         onClick={submit}
         disabled={!canSubmit}
-        className="mt-4 w-full rounded-sm bg-ink py-3 font-mono text-sm uppercase tracking-widest text-paper disabled:opacity-30"
+        className={`mt-4 w-full rounded-sm py-3 font-mono text-sm uppercase tracking-widest text-white disabled:opacity-30 ${
+          chosenCall ? sideBg(chosenCall) : "bg-ink"
+        }`}
       >
         {busy ? "Sending…" : `Stake ${invalid ? "" : `${value.toFixed(2)} USDC`}`}
       </button>
 
       {disabled && <p className="mt-3 text-sm text-muted">{lockedReason}</p>}
-      {note && <p className="mt-3 font-mono text-xs text-muted">{note}</p>}
+      {note && <p className="mt-3 break-words font-mono text-xs text-muted">{note}</p>}
 
       <p className="mt-4 border-t border-rule pt-3 text-xs leading-relaxed text-muted">
         One side per round. Unmatched stake is refunded.{" "}
